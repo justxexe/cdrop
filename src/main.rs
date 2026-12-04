@@ -1,13 +1,46 @@
-use anyhow::{Context, Result, anyhow};
+use anyhow::{Context, Result, bail};
+use clap::{Parser, Subcommand};
 use indicatif::{ProgressBar, ProgressStyle};
 use std::fs::File;
 use std::io::Read;
+use std::path::{Path, PathBuf};
+
+#[derive(Parser)]
+#[command(version, about = "P2P-передача файлов")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Посчитать хэш файла
+    Hash {
+        /// Путь к файлу
+        path: PathBuf,
+        /// Ожидаемый хэш для проверки
+        #[arg(long)]
+        expected: Option<String>,
+    },
+}
 
 fn main() -> Result<()> {
-    let path = std::env::args().nth(1).context("укажите путь к файлу")?;
-    let exp_hash = std::env::args().nth(2);
+    let cli = Cli::parse();
+    match cli.command {
+        Command::Hash { path, expected } => {
+            let hash = hash_file(&path)?;
+            if let Some(e_hash) = expected && !e_hash.eq_ignore_ascii_case(&hash.to_hex()) {
+                bail!("файл поврежден")
+            }
+            println!("{}", hash);
+            Ok(())
+        }
+    }
+}
 
-    let mut file = File::open(&path).with_context(|| format!("файл {path} не найден"))?;
+fn hash_file(path: &Path) -> Result<blake3::Hash> {
+    let mut file =
+        File::open(path).with_context(|| format!("не удалось открыть {}", path.display()))?;
     let size = file.metadata()?.len();
 
     let bar = ProgressBar::new(size);
@@ -28,12 +61,5 @@ fn main() -> Result<()> {
     }
     let hash = hasher.finalize();
     bar.finish();
-    match exp_hash {
-        None => println!("{}", hash),
-        Some(expected) if hash.to_hex().as_str().eq_ignore_ascii_case(&expected) => {
-            println!("OK, {hash}, {path}")
-        }
-        Some(_) => return Err(anyhow!("файл поврежден")),
-    }
-    Ok(())
+    Ok(hash)
 }
