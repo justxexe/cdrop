@@ -105,7 +105,7 @@ fn build_manifest(root: &Path) -> Result<Manifest> {
         root.parent()
             .with_context(|| format!("у {} нет родительской папки", root.display()))?
     };
-     
+
     let mut files = Vec::new();
     let mut entries = Vec::new();
     let mut total = 0;
@@ -122,17 +122,15 @@ fn build_manifest(root: &Path) -> Result<Manifest> {
 
     let count = entries.len();
     for (i, (entry, size)) in entries.into_iter().enumerate() {
-        if entry.file_type().is_file() {
-            let path = entry.path();
-            let rel = path.strip_prefix(base)?;
-            bar.set_message(format!("{}/{} {}", i + 1, count, rel.display()));
-            let hash = hash_file(path, Some(&bar))?.to_string();
-            files.push(FileEntry {
-                path: to_manifest_path(rel)?,
-                size,
-                hash,
-            });
-        }
+        let path = entry.path();
+        let rel = path.strip_prefix(base)?;
+        bar.set_message(format!("{}/{} {}", i + 1, count, rel.display()));
+        let hash = hash_file(path, Some(&bar))?.to_string();
+        files.push(FileEntry {
+            path: to_manifest_path(rel)?,
+            size,
+            hash,
+        });
     }
     bar.finish();
     Ok(Manifest { files })
@@ -162,7 +160,7 @@ fn hash_file(path: &Path, bar: Option<&ProgressBar>) -> Result<blake3::Hash> {
 fn new_bar(total: u64) -> Result<ProgressBar> {
     let bar = ProgressBar::new(total);
     bar.set_style(ProgressStyle::with_template(
-        "{bar:40} {bytes}/{total_bytes} ({bytes_per_sec})",
+        "{bar:40} {bytes}/{total_bytes} ({bytes_per_sec}) {msg}",
     )?);
     Ok(bar)
 }
